@@ -5,7 +5,7 @@ plugins {
 
 // Signing credentials are supplied by GitHub Actions secrets.
 // The keystore file is restored by the workflow and is never committed.
-val keystoreFile = rootProject.file("johnnytv.jks")
+val keystoreFile = rootProject.file("smtv-release.jks")
 val keystorePassword = System.getenv("KEYSTORE_PASSWORD")
 val signingKeyAlias = System.getenv("KEY_ALIAS")
 val signingKeyPassword = System.getenv("KEY_PASSWORD")
