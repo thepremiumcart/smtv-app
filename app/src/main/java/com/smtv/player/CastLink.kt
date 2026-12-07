@@ -1,4 +1,4 @@
-package com.johnnytv.player
+package com.smtv.player
 
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
