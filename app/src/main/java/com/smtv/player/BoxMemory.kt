@@ -1,4 +1,4 @@
-package com.johnnytv.player
+package com.smtv.player
 
 import android.app.ActivityManager
 import android.content.Context
