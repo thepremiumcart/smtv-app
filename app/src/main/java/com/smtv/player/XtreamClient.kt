@@ -1,4 +1,4 @@
-package com.johnnytv.player
+package com.smtv.player
 
 import android.util.Base64
 import okhttp3.OkHttpClient
