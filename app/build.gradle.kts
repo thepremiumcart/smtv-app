@@ -3,45 +3,20 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-/**
- * THE SIGNING KEY. Do not lose this file.
- *
- * Android only lets a new version install over an old one when both are signed
- * with the same key. Lose it and every customer has to uninstall and reinstall
- * by hand, which is exactly the mess this replaces. It lives in the repository
- * secret KEYSTORE_B64 and is written out by the build workflow; the password is
- * here in the open on purpose, because the file itself is the secret and one
- * secret is one thing to keep safe instead of two.
- *
- * When it is missing - anyone building locally without it - the release build
- * simply comes out unsigned rather than failing.
- */
+// Signing credentials are supplied by GitHub Actions secrets.
+// The keystore file is restored by the workflow and is never committed.
 val keystoreFile = rootProject.file("johnnytv.jks")
-val keystoreSecret = "johnnytv-signing"
+val keystorePassword = System.getenv("KEYSTORE_PASSWORD")
+val signingKeyAlias = System.getenv("KEY_ALIAS")
+val signingKeyPassword = System.getenv("KEY_PASSWORD")
 
 android {
-    // ---- WHITE LABEL: change these two lines per client build ----
     namespace = "com.johnnytv.player"
-    // -------------------------------------------------------------
 
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.johnnytv.player"   // WHITE LABEL: unique per client
-        /*
-         * ANDROID 7.1 AND UP.
-         *
-         * Was 26, which is Android 8, and that quietly shut out the 2018 Fire
-         * TV Stick 4K - it runs Fire OS 6, which is Android 7.1. The stick can
-         * play everything; it simply could not install the file, and said only
-         * "there was a problem parsing the package", which sounds like a broken
-         * download and sends everybody hunting in the wrong place.
-         *
-         * Nothing here needs Android 8: every call that does - notification
-         * channels, starting a service in the foreground - is already behind a
-         * version check, and none of the Java 8 classes that arrived with it
-         * are used. The libraries all go back to Android 5.
-         */
+        applicationId = "com.johnnytv.player"
         minSdk = 25
         targetSdk = 34
         versionCode = 194
@@ -52,9 +27,12 @@ android {
         if (keystoreFile.exists()) {
             create("release") {
                 storeFile = keystoreFile
-                storePassword = keystoreSecret
-                keyAlias = "johnnytv"
-                keyPassword = keystoreSecret
+                storePassword = keystorePassword
+                    ?: error("KEYSTORE_PASSWORD environment variable is missing")
+                keyAlias = signingKeyAlias
+                    ?: error("KEY_ALIAS environment variable is missing")
+                keyPassword = signingKeyPassword
+                    ?: error("KEY_PASSWORD environment variable is missing")
             }
         }
     }
