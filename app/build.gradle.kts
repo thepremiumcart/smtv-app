@@ -11,16 +11,16 @@ val signingKeyAlias = System.getenv("KEY_ALIAS")
 val signingKeyPassword = System.getenv("KEY_PASSWORD")
 
 android {
-    namespace = "com.johnnytv.player"
+    namespace = "com.smtv.player"
 
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.johnnytv.player"
+        applicationId = "com.smtv.player"
         minSdk = 25
         targetSdk = 34
         versionCode = 194
-        versionName = "6.62"
+        versionName = "1.0"
     }
 
     signingConfigs {
