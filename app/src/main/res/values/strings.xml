@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- WHITE LABEL: this is the name shown on the launcher -->
-    <string name="app_name">JohnnyTV</string>
+    <string name="app_name">SMTV Android TV Player</string>
 
     <!-- sign in -->
     <string name="server_hint">Server address</string>
