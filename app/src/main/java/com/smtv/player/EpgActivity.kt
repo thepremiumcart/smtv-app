@@ -1,4 +1,4 @@
-package com.johnnytv.player
+package com.smtv.player
 
 import android.graphics.Typeface
 import android.os.Bundle
