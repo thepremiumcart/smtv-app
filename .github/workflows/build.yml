@@ -1,15 +1,12 @@
-name: Build JohnnyTV
+name: Build SMTV
 
-# Runs whenever anything in the app changes, and from the Actions tab on demand.
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-# Only one build at a time. A slow older run must never finish after a newer one
-# and hand the "Latest" label back to the version it built.
 concurrency:
-  group: build-johnnytv
+  group: build-smtv
   cancel-in-progress: true
 
 jobs:
@@ -21,18 +18,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The repository starts life as one zip, because uploading a hundred loose
-      # files through a web page is not a thing anyone should have to do. The
-      # first run unpacks it into a normal source tree and commits that, so every
-      # run after this one is an ordinary build. [skip ci] stops the commit from
-      # starting a second build on top of this one.
       - name: Unpack the source bundle, first run only
         run: |
           if [ -f source.zip ]; then
             unzip -q -o source.zip -d .
             rm -f source.zip
-            git config user.name "JohnnyTV build"
-            git config user.email "build@johnnytv.invalid"
+            git config user.name "SMTV build"
+            git config user.email "build@smtv.invalid"
             git add -A
             git commit -m "Unpack app source [skip ci]"
             git push
@@ -43,39 +35,39 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # Written out from the repository secret, used by app/build.gradle.kts, and
-      # gone when the runner is thrown away. Never committed.
       - name: Restore the signing key
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
         run: |
+          set -euo pipefail
           if [ -z "$KEYSTORE_B64" ]; then
-            echo "::error::KEYSTORE_B64 is not set. Add it under Settings > Secrets and variables > Actions."
+            echo "::error::KEYSTORE_B64 is not set."
             exit 1
           fi
           printf '%s' "$KEYSTORE_B64" | base64 -d > johnnytv.jks
-          echo "Signing key restored ($(stat -c%s johnnytv.jks) bytes)"
+          test -s johnnytv.jks
+          echo "Signing key restored."
 
       - name: Build the app
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          set -euo pipefail
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
 
-      # The point of this step is to refuse to publish an APK that is not signed
-      # with OUR key. An APK signed by anything else cannot install over the last
-      # one, so shipping it would strand every customer - which is exactly the
-      # mess this whole pipeline exists to prevent. It compares the certificate
-      # in the built APK against the certificate in the keystore, and stops the
-      # build dead if they differ.
       - name: Check it came out signed with the right key
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           set -euo pipefail
           APK=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
           if [ -z "$APK" ]; then echo "::error::No APK was produced."; exit 1; fi
-          echo "APK=$APK" >> $GITHUB_ENV
+          echo "APK=$APK" >> "$GITHUB_ENV"
 
-          # Newest build-tools, chosen properly - a bare glob here silently
-          # turned the whole check into a no-op once already.
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           echo "Using $APKSIGNER"
 
@@ -83,14 +75,14 @@ jobs:
                   | grep -i 'certificate SHA-256 digest' | head -1 \
                   | awk '{print tolower($NF)}')
           EXPECTED=$(keytool -list -v -keystore johnnytv.jks \
-                     -storepass johnnytv-signing -alias johnnytv \
+                     -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" \
                      | grep -i 'SHA256:' | head -1 \
                      | awk '{print tolower($NF)}' | tr -d ':')
 
           echo "built    = $BUILT"
           echo "expected = $EXPECTED"
           if [ -z "$BUILT" ] || [ "$BUILT" != "$EXPECTED" ]; then
-            echo "::error::The APK is not signed with the JohnnyTV key. Refusing to publish."
+            echo "::error::The APK signature does not match the configured keystore."
             exit 1
           fi
           echo "Signature confirmed."
@@ -98,16 +90,13 @@ jobs:
       - name: Name it and read its version
         run: |
           set -euo pipefail
-          VERSION=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
-          CODE=$(grep -oP 'versionCode\s*=\s*\K\d+' app/build.gradle.kts)
-          cp "$APK" JohnnyTV.apk
-          echo "VERSION=$VERSION" >> $GITHUB_ENV
-          echo "CODE=$CODE" >> $GITHUB_ENV
-          echo "Built JohnnyTV $VERSION ($CODE)"
+          VERSION=$(grep -oP 'versionName\\s*=\\s*"\\K[^"]+' app/build.gradle.kts)
+          CODE=$(grep -oP 'versionCode\\s*=\\s*\\K\\d+' app/build.gradle.kts)
+          cp "$APK" SMTV.apk
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "CODE=$CODE" >> "$GITHUB_ENV"
+          echo "Built SMTV $VERSION ($CODE)"
 
-      # Published under a version tag, but the address customers download from is
-      # the /releases/latest/download/ one, which never changes from one version
-      # to the next - so config.json never has to be edited again either.
       - name: Publish it
         env:
           GH_TOKEN: ${{ github.token }}
@@ -115,13 +104,13 @@ jobs:
           gh release delete "v$VERSION" --yes --cleanup-tag || true
           gh release create "v$VERSION" \
             --latest \
-            --title "JohnnyTV $VERSION" \
+            --title "SMTV $VERSION" \
             --notes "Version $VERSION, build $CODE." \
-            JohnnyTV.apk
+            SMTV.apk
 
       - name: Where it went
         run: |
-          echo "### JohnnyTV $VERSION (build $CODE) is published" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Download link (this address never changes):" >> $GITHUB_STEP_SUMMARY
-          echo "https://github.com/${{ github.repository }}/releases/latest/download/JohnnyTV.apk" >> $GITHUB_STEP_SUMMARY
+          echo "### SMTV $VERSION (build $CODE) is published" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Download link:" >> "$GITHUB_STEP_SUMMARY"
+          echo "https://github.com/${{ github.repository }}/releases/latest/download/SMTV.apk" >> "$GITHUB_STEP_SUMMARY"
