@@ -1,4 +1,4 @@
-package com.johnnytv.player
+package com.smtv.player
 
 import org.json.JSONObject
 import java.net.HttpURLConnection
