@@ -44,8 +44,8 @@ jobs:
             echo "::error::KEYSTORE_B64 is not set."
             exit 1
           fi
-          printf '%s' "$KEYSTORE_B64" | base64 -d > johnnytv.jks
-          test -s johnnytv.jks
+          printf '%s' "$KEYSTORE_B64" | base64 -d > smtv-release.jks
+          test -s smtv-release.jks
           echo "Signing key restored."
 
       - name: Build the app
@@ -74,7 +74,7 @@ jobs:
           BUILT=$("$APKSIGNER" verify --print-certs "$APK" \
                   | grep -i 'certificate SHA-256 digest' | head -1 \
                   | awk '{print tolower($NF)}')
-          EXPECTED=$(keytool -list -v -keystore johnnytv.jks \
+          EXPECTED=$(keytool -list -v -keystore smtv-release.jks \
                      -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" \
                      | grep -i 'SHA256:' | head -1 \
                      | awk '{print tolower($NF)}' | tr -d ':')
